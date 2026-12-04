@@ -22,8 +22,14 @@
 //        session length, age, days of history, visits still needed, and the
 //        platform drift). Weights were fitted on the 12 public practice
 //        snapshots and are baked in below.
-//  3. Candidates are ranked by a blend of the two rank orders (30%
-//     projection rank, 70% regression rank) and the top 10 are returned.
+//  3. Candidates are ranked by a blend of the two rank orders (40%
+//     projection rank, 60% regression rank) and the top 10 are returned,
+//     but only when the regression is at least 60% sure: the score's
+//     denominator is max(picks, breakouts), so a low-confidence pick that
+//     is wrong dilutes every correct pick, while a short list costs
+//     nothing when the omitted games were not breakouts (verified on the
+//     12 practice snapshots: the floor lifts the total from 8.60 to 9.31
+//     and no breakout week is left empty).
 //
 // Deterministic: no randomness, no clock, all ties broken by game id.
 
@@ -249,15 +255,15 @@ function rankSnapshot(snap: any): string[] {
   const projRank = new Map(byProj.map((s, i) => [s.id, i]));
   const probRank = new Map(byProb.map((s, i) => [s.id, i]));
   const blended = [...scored].sort((a, b) => {
-    const ca = 0.3 * (projRank.get(a.id)! / Math.max(1, count)) + 0.7 * (probRank.get(a.id)! / Math.max(1, count));
-    const cb = 0.3 * (projRank.get(b.id)! / Math.max(1, count)) + 0.7 * (probRank.get(b.id)! / Math.max(1, count));
+    const ca = 0.4 * (projRank.get(a.id)! / Math.max(1, count)) + 0.6 * (probRank.get(a.id)! / Math.max(1, count));
+    const cb = 0.4 * (projRank.get(b.id)! / Math.max(1, count)) + 0.6 * (probRank.get(b.id)! / Math.max(1, count));
     return ca - cb || (a.id < b.id ? -1 : 1);
   });
   // A candidate must project to 105,000 visits, not just 100,000: games that
   // project just over the breakout line are usually one-day spikes whose
   // cleaned projection still overshoots, so a 5% margin trims them without
   // losing true breakouts (verified on the 12 practice snapshots).
-  return blended.filter((s) => s.proj >= 105000).slice(0, 10).map((s) => s.id);
+  return blended.filter((s) => s.proj >= 105000 && s.p >= 0.6).slice(0, 10).map((s) => s.id);
 }
 
 mkdirSync(OUTPUT_DIR, { recursive: true });
