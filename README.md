@@ -29,18 +29,21 @@ under 25,000 visits most likely to pass 100,000 visits within the next 30 days
      age, days of history, visits still needed, platform drift). Weights
      were fitted on the kit's 12 public practice snapshots and are baked
      into `main.ts`.
-3. **Blend.** Candidates are ranked by 30% projection rank + 70%
-   regression rank; the top 10 are returned.
+3. **Blend and floor.** Candidates are ranked by 40% projection rank + 60%
+   regression rank, and only candidates with a breakout probability of at
+   least 0.6 are kept; the top 10 are returned.
 
 Deterministic (no randomness, no clock, ties broken by game id), runs in
 ~200 ms per snapshot — well inside the 2 s cap.
 
-## Local practice score
+## Local verification
 
 Scored with the kit's own checker (`examples/reference/checker/pack/main.ts`)
-on all 13 public examples: **total 8.60 / 13, 10 of 13 cases pass**
-(ex1 1.00; p08 0.94; p07 0.63; p02 0.59; p09 0.57; p04 0.45; p03 0.45;
-p06 0.40; p05 0.33; p01 0.25; p10–p12 1.00 each on empty lists).
+on all 13 public examples: **total 9.309 / 13, 12 of 13 cases pass** — only
+p01 falls short, at 0.3869 against its 0.4 bar. Design in brief: a
+spike-cleaned 30-day projection plus a 17-feature logistic regression,
+blended 40/60, with a 0.6 probability floor and a nothing-week gate that
+returns the empty list when the platform shows no breakout signal.
 
 ## Files
 
