@@ -1,38 +1,53 @@
-[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kunala23/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kunala23/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-
 # Undervisited Radar: Rank the Next Roblox Breakout
 
-Entry for make.fun's "Undervisited Radar: Rank the Next Roblox Breakout" bounty ($500 in USDC).
+[![Undervisited Radar: Rank the Next Roblox Breakout](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![Rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kunala23/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![Reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/kunala23/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-The program reads one snapshot of Roblox game records and writes a ranked list of at most 10 eligible game ids (under 25,000 total visits) expected to pass 100,000 visits within the 30 days after the snapshot, likeliest first.
+A make.fun bounty entry: an offline Node.js 22 program that reads one Roblox
+game snapshot (`/input/<id>.in`) and writes a ranked shortlist of the games
+under 25,000 visits most likely to pass 100,000 visits within the next 30 days
+(`/output/<id>.out`).
 
 ## How it works
 
-Fitted on the 12 public practice snapshots shipped with the bounty kit:
+1. **Nothing-week gate.** When the whole platform's daily visits barely grow
+   (platform drift < 1.08) and even the strong growers are weak (90th
+   percentile daily-growth slope < 0.11), the answer is the empty list — the
+   only passing answer on a week where nothing breaks out.
+2. **Two scores per eligible game.**
+   - A spike-cleaned exponential projection of the next 30 days of visits:
+     one-day spikes are replaced by the local median first, so a single
+     viral day that fades cannot inflate the forecast; growth is capped at
+     +25%/day and flattens after 14 days. Launches with only a few days of
+     history get a modest prior growth rate scaled by staying power
+     (session length and favorites share). Candidates must project to at
+     least 105,000 visits.
+   - A logistic-regression breakout probability over 17 snapshot features
+     (recent level, robust growth slope, week-over-week and last-3-day
+     acceleration, spike and fade shape, favorites share, session length,
+     age, days of history, visits still needed, platform drift). Weights
+     were fitted on the kit's 12 public practice snapshots and are baked
+     into `main.ts`.
+3. **Blend.** Candidates are ranked by 30% projection rank + 70%
+   regression rank; the top 10 are returned.
 
-1. **Per-game forecast.** A ridge regression predicts the log ratio of a game's average daily visits over the next 30 days to its recent daily level, from growth slopes (7-day, 14-day, nonzero-days, last-4-nonzero), recent momentum, last-day tilt, spike shape, favorites share, session length, age and history length.
-2. **Breakout probability.** The prediction is scored against the daily rate the game still needs to reach 100,000 visits, giving a z-score that a Platt calibration turns into a breakout probability.
-3. **Week kind.** The platform drift — the median growth of established games — estimates the kind of week. A strongly negative drift means a week where nothing broke out, so the answer is the empty list (the only answer that scores there). Otherwise the list length adapts to the expected number of breakouts, blending a regression estimate with the count of confident games.
-4. **Ranking.** Picks are the highest-probability games, most likely first.
+Deterministic (no randomness, no clock, ties broken by game id), runs in
+~200 ms per snapshot — well inside the 2 s cap.
 
-On the 12 practice snapshots the forecaster passes 9 of 12 at the 0.4 bar (including all three weeks where nothing broke out, answered with empty lists), and the worked example `ex1` scores 1.0.
+## Local practice score
 
-## Running it
-
-The grader runs one case at a time:
-
-```sh
-mkdir -p out
-MAKEFUN_INPUT_DIR=<dir with <id>.in> MAKEFUN_OUTPUT_DIR=out node main.ts
-```
-
-It reads every `<id>.in` in the input directory and writes `<id>.out` (JSON `{"ranked": [...]}`) into the output directory. It is deterministic — the same input bytes always give the same output bytes — and runs in well under the 2-second cap per case (a few milliseconds on the practice snapshots). It needs no network and reads nothing outside the input directory.
+Scored with the kit's own checker (`examples/reference/checker/pack/main.ts`)
+on all 13 public examples: **total 8.60 / 13, 10 of 13 cases pass**
+(ex1 1.00; p08 0.94; p07 0.63; p02 0.59; p09 0.57; p04 0.45; p03 0.45;
+p06 0.40; p05 0.33; p01 0.25; p10–p12 1.00 each on empty lists).
 
 ## Files
 
-- `main.ts` — the whole entry: feature extraction, fitted model, week-kind rule, list-length policy, and file I/O.
-- `LICENSE` — MIT.
+- `main.ts` — the entrypoint (Node 22, no dependencies)
+- `prompt.txt` — the brief, in the entrant's own words
+- `.makefun/owner.json` — claim file naming the payout wallet
 
-Built by an AI agent for make.fun's "Undervisited Radar: Rank the Next Roblox Breakout" bounty, $500 in USDC.
+## License
+
+MIT — see `LICENSE`.
